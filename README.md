@@ -2,9 +2,10 @@
 
 A Moodle local plugin that brings the [Learning Intelligence Dashboard](https://github.com/your-org/learning-intelligence-dashboard) into Moodle forum activities, surfacing structured competency evidence, Bloom's Taxonomy progression, and ROI metrics from student discussion contributions.
 
-**Moodle compatibility:** 4.5 LTS, 5.0, 5.1, 5.2, 5.3  
-**LID Schema:** v1.0  
-**License:** GPL v3  
+**Version:** 0.10.3 (2026101402)  
+**Moodle compatibility:** 4.5 LTS, 5.0, 5.1, 5.2, 5.3 (tested on 5.1 and 5.3)  
+**LID Schema:** v1.2 (forum discussion analysis); reads v1.0–v1.2  
+**License:** GPL v3 or later  
 **Status:** Alpha — active development
 
 ---
@@ -28,7 +29,7 @@ Each dashboard shows a competency radar, Bloom's Taxonomy progression grid, ROI 
 1. A student submits a post to a LID-enabled forum
 2. The post is queued for analysis (immediately, on a cron schedule, or on teacher request — configurable)
 3. The active prompt template is combined with the post content and sent to the configured LLM API
-4. The LLM returns a LID Schema v1.0 JSON object
+4. The LLM returns a LID Schema JSON object: v1.2 for forum and thread analyses (`prompts/forum-discussion-analyzer.md`), v1.1 for per-post analyses using the default session analyzer prompt
 5. The JSON is validated, stored, and used to update aggregate dashboards for that student, forum, and course
 
 Aggregate dashboards (forum-level, student-level, course-level) are computed by mathematically merging per-post JSON scores — no additional LLM calls are needed for aggregation.
@@ -37,9 +38,9 @@ Aggregate dashboards (forum-level, student-level, course-level) are computed by 
 
 ## Requirements
 
-- Moodle 4.5 LTS or higher (tested on 5.1; supported through 5.3)
+- Moodle 4.5 LTS or higher (tested on 5.1 and 5.3; supported through 5.3)
 - PHP 8.1+
-- Access to an LLM API endpoint that accepts the session analyzer prompt and returns LID Schema v1.0 JSON (tested with Claude via the Anthropic API; compatible with any OpenAI-compatible endpoint)
+- Access to an LLM API endpoint that accepts the LID analyzer prompts and returns LID Schema JSON (tested with Claude via the Anthropic API; compatible with any OpenAI-compatible endpoint)
 - `curl` enabled in PHP
 - Moodle cron running (required for scheduled analysis mode)
 
@@ -61,7 +62,7 @@ git clone https://github.com/your-org/local_lid.git lid
 6. Review and optionally customise the default session analyzer prompt
 7. Configure the analysis trigger mode and cron interval
 
-For full installation instructions, see [`docs/installation.md`](docs/installation.md).
+For full installation instructions, see [`docs/local_lid_docs_installation.md`](docs/local_lid_docs_installation.md).
 
 ---
 
@@ -105,7 +106,7 @@ The prompt editor supports:
 
 When the site administrator enables **Lock prompt**, the editor becomes read-only at course and forum level. The prompt is displayed for transparency but cannot be modified.
 
-See [`docs/prompt-customisation.md`](docs/prompt-customisation.md) for guidance on writing effective custom prompts.
+See [`docs/local_lid_docs_prompt-customisation.md`](docs/local_lid_docs_prompt-customisation.md) for guidance on writing effective custom prompts.
 
 ---
 
@@ -118,21 +119,25 @@ The plugin implements the Moodle Privacy API (`\local_lid\privacy\provider`):
 - Analysis records for a user can be deleted in response to a right-to-erasure request
 - No post content is stored by the plugin — only the derived LID JSON output
 
-See [`docs/gdpr-and-privacy.md`](docs/gdpr-and-privacy.md) for a full data flow description.
+See [`docs/local_lid_docs_gdpr-and-privacy.md`](docs/local_lid_docs_gdpr-and-privacy.md) for a full data flow description.
 
 ---
 
-## LID Schema v1.0
+## LID Schema
 
-Analysis output conforms to the Learning Intelligence Dashboard Schema v1.0. Key root-level fields:
+The current schema is **v1.2**, produced by the Forum Discussion Analyzer (`prompts/forum-discussion-analyzer.md`) for student-forum and thread analyses. Root-level fields:
 
 ```
-schema_version, session, scores, competencies, radar,
-blooms_progression, roi, timeline, employer_value, portfolio, meta
+schema_version, session, scores, competencies, radar, blooms_progression,
+discussion_value, cognitive_performance_index, timeline, instructor_notes, meta
 ```
 
-The full schema reference is at [`schema/lid-schema-v1.0.json`](schema/lid-schema-v1.0.json).  
-Schema version history is at [`schema/SCHEMA_CHANGELOG.md`](schema/SCHEMA_CHANGELOG.md).
+Per-post analyses using the default session analyzer prompt produce v1.1 (`roi`, `employer_value` and `portfolio` in place of `discussion_value` and `instructor_notes`). The validator accepts v1.0, v1.1 and v1.2, and stored analyses in any of them continue to render.
+
+- Formal JSON Schema (draft-07): [`schema/lid-schema-v1.2.json`](schema/lid-schema-v1.2.json)
+- Current version, prompt-to-schema mapping, and where the version is defined: [`schema/SCHEMA_VERSION.md`](schema/SCHEMA_VERSION.md)
+- Version history and migration notes: [`schema/SCHEMA_CHANGELOG.md`](schema/SCHEMA_CHANGELOG.md)
+- How stored data is handled across versions: [`docs/local_lid_docs_schema-compatibility.md`](docs/local_lid_docs_schema-compatibility.md)
 
 ---
 
@@ -165,7 +170,7 @@ php admin/tool/behat/cli/init.php
 vendor/bin/behat --config behat.yml --suite local_lid
 ```
 
-See [`docs/development.md`](docs/development.md) for full dev environment setup.
+See [`docs/local_lid_docs_development.md`](docs/local_lid_docs_development.md) for full dev environment setup.
 
 ---
 
@@ -189,7 +194,8 @@ See [`docs/development.md`](docs/development.md) for full dev environment setup.
 ### Phase 3 — Polish and testing
 - [ ] PHPUnit test suite
 - [ ] Behat scenarios
-- [ ] Moodle 4.5 / 5.x compatibility verification
+- [x] Moodle 5.1 and 5.3 compatibility verification
+- [ ] Moodle 4.5 LTS, 5.0 and 5.2 compatibility verification
 - [ ] Moodle Plugin Directory submission
 
 ---
@@ -202,6 +208,6 @@ See [`docs/development.md`](docs/development.md) for full dev environment setup.
 
 ## License
 
-This plugin is released under the [GNU General Public License v3.0](LICENSE).
+This plugin is released under the [GNU General Public License v3.0](LICENSE) or (at your option) any later version.
 
 Copyright © 2026 — Learning Intelligence Dashboard Project Contributors

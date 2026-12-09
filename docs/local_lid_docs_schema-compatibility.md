@@ -44,11 +44,17 @@ New block:
 
 Also introduced: explicit scoring rubrics (11 rubrics with formulas), required `meta.notes` format documenting scoring math. Produced by the LID Session Analyzer prompt v1.2.
 
+### v1.2 (plugin version 2026032003)
+
+Forum discussion schema, produced by the Forum Discussion Analyzer v1.0 (`prompts/forum-discussion-analyzer.md`) for `student_forum` and `thread` scope analyses. Unlike v1.1 it is not purely additive: `roi` is replaced by `discussion_value`, `employer_value` and `portfolio` are replaced by `instructor_notes`, `scores` gains `critical_discourse_score`, and `cognitive_performance_index` becomes required with re-weighted components (critical discourse 0.25, meta-cognition 0.05; ROI awareness removed).
+
+Per-post analyses using the default session analyzer prompt still produce v1.1. Full field definitions are in [`../schema/lid-schema-v1.2.json`](../schema/lid-schema-v1.2.json); change details are in [`../schema/SCHEMA_CHANGELOG.md`](../schema/SCHEMA_CHANGELOG.md).
+
 ---
 
 ## Backward compatibility
 
-The plugin validator and renderer handle both schema versions transparently:
+The plugin validator and renderer handle all three schema versions transparently. The validator detects `schema_version` and routes v1.0/v1.1 records down the session path and v1.2 records down the forum discussion path. For the v1.0 → v1.1 upgrade:
 
 - **v1.0 data stored before the upgrade** continues to render correctly. The `cognitive_performance_index` block is optional — when absent, the CPI panel simply does not appear on the dashboard card.
 - **New analyses** produced after upgrading to v0.2.0 use v1.1 schema and include the CPI panel.
@@ -104,12 +110,13 @@ Stale analyses are still valid and displayed normally — the notice is informat
 
 ## Future schema versions
 
-If a future schema version (v1.2+) is introduced:
+When a new schema version is introduced:
 
-1. The new version string will be added to `schema_validator::SUPPORTED_VERSIONS`
-2. New fields will be treated as optional for backward compatibility
-3. The aggregator will be updated to handle new fields in the merge logic
-4. The renderer and templates will be updated to display new fields
-5. `version.php` will be bumped and a new entry added to `db/upgrade.php`
+1. Add the version string to `schema_validator::SUPPORTED_VERSIONS` (and update `SCHEMA_VERSION` if it becomes the default)
+2. Treat new fields as optional where existing records must keep validating
+3. Update the aggregator's merge logic and `aggregator::SCHEMA_VERSION`
+4. Update the renderer and templates to display new fields
+5. Bump `version.php` and add a step to `db/upgrade.php` if the column default or tables change
+6. Add `schema/lid-schema-v<N>.json`, an entry in `schema/SCHEMA_CHANGELOG.md`, and update `schema/SCHEMA_VERSION.md` and the README
 
-The goal is to maintain full backward compatibility across schema versions — analyses stored in any supported schema version should always render correctly on the current dashboard.
+The goal is full backward compatibility: analyses stored in any supported schema version should always render on the current dashboard.

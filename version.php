@@ -19,7 +19,7 @@
  *
  * @package    local_lid
  * @copyright  2026 Learning Intelligence Dashboard Project Contributors
- * @license    http://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+ * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();

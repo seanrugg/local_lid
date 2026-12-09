@@ -1,0 +1,274 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/seanrugg/local_lid/blob/main/schema/lid-schema-v1.2.json",
+  "title": "LID Schema v1.2 — Forum Discussion Analysis",
+  "description": "Output contract for prompts/forum-discussion-analyzer.md (Forum Discussion Analyzer v1.0), used for student_forum and thread scope analyses. Describes a single per-analysis record as returned by the LLM. Aggregate rows produced by classes/analysis/aggregator.php are derived from these records and omit instructor_notes (and cognitive_performance_index when no source record has one), so they are not expected to validate against this schema. Runtime enforcement is classes/analysis/schema_validator.php: missing required root keys and empty required arrays are errors; range, enum and most nested-key problems are warnings. Keep this file in step with the prompt and validator.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "session",
+    "scores",
+    "competencies",
+    "radar",
+    "blooms_progression",
+    "discussion_value",
+    "cognitive_performance_index",
+    "timeline",
+    "instructor_notes",
+    "meta"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.2"
+    },
+    "session": {
+      "type": "object",
+      "required": ["id", "date", "title", "source", "source_type", "duration_minutes", "topic_summary", "tags"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Format YYYYMMDD-FORUM-XXXX (XXXX = 4 random alphanumeric characters).",
+          "pattern": "^[0-9]{8}-FORUM-[A-Za-z0-9]{4}$"
+        },
+        "date": {
+          "type": "string",
+          "description": "ISO 8601 date of the learner's most recent post."
+        },
+        "title": {
+          "type": "string",
+          "description": "student_forum: \"Forum Participation — [Forum Name]\"; thread: \"Discussion Thread — [Thread Subject]\"."
+        },
+        "source": { "type": "string", "const": "Moodle Forum" },
+        "source_type": { "type": "string", "const": "other" },
+        "duration_minutes": { "type": "integer", "minimum": 0 },
+        "word_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Exact value from the plugin-generated context header."
+        },
+        "character_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Exact value from the plugin-generated context header."
+        },
+        "topic_summary": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "scores": {
+      "type": "object",
+      "required": [
+        "competency_domains_count",
+        "cognitive_depth_score",
+        "critical_discourse_score",
+        "strategic_thinking_pct",
+        "engagement_score",
+        "meta_cognition_score"
+      ],
+      "properties": {
+        "competency_domains_count": { "type": "integer", "minimum": 0 },
+        "cognitive_depth_score": { "$ref": "#/definitions/score100", "description": "Rubric 1." },
+        "critical_discourse_score": { "$ref": "#/definitions/score100", "description": "Rubric 2, variant matching the forum's discussion_model." },
+        "strategic_thinking_pct": { "$ref": "#/definitions/score100", "description": "Rubric 3." },
+        "engagement_score": { "$ref": "#/definitions/score100", "description": "Rubric 4." },
+        "meta_cognition_score": { "$ref": "#/definitions/score100", "description": "Rubric 5." }
+      }
+    },
+    "competencies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "score", "color", "bloom_level", "bloom_label"],
+        "properties": {
+          "name": { "type": "string" },
+          "score": { "$ref": "#/definitions/score100" },
+          "color": { "$ref": "#/definitions/color" },
+          "frameworks": { "type": "array", "items": { "type": "string" } },
+          "bloom_level": { "$ref": "#/definitions/bloomLevel" },
+          "bloom_label": { "$ref": "#/definitions/bloomLabel" },
+          "tags": { "type": "array", "items": { "type": "string" } }
+        },
+        "allOf": [{ "$ref": "#/definitions/bloomLevelMatchesLabel" }]
+      }
+    },
+    "radar": {
+      "type": "object",
+      "required": ["axes"],
+      "properties": {
+        "axes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["label", "value"],
+            "properties": {
+              "label": { "type": "string", "minLength": 1, "maxLength": 20 },
+              "value": { "$ref": "#/definitions/score100" },
+              "description": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "blooms_progression": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["level", "label", "title", "description", "dots_active"],
+        "properties": {
+          "level": { "$ref": "#/definitions/bloomLevel" },
+          "label": { "$ref": "#/definitions/bloomLabel" },
+          "icon": { "type": "string", "description": "Single emoji." },
+          "title": { "type": "string" },
+          "description": { "type": "string", "description": "Evidence from posts, or 'Not demonstrated' when dots_active is 0." },
+          "dots_active": { "type": "integer", "minimum": 0, "maximum": 5, "description": "Rubric 6." },
+          "dot_color": { "$ref": "#/definitions/color" }
+        }
+      }
+    },
+    "discussion_value": {
+      "type": "object",
+      "required": [
+        "application_readiness",
+        "participation_depth",
+        "session_hours",
+        "discussion_contribution_index",
+        "dci_components",
+        "retention_indicators"
+      ],
+      "properties": {
+        "application_readiness": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "EXCEPTIONAL"], "description": "Rubric 8." },
+        "participation_depth": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"], "description": "Rubric 9." },
+        "session_hours": { "type": "number", "minimum": 0, "description": "One decimal place. Also used as the aggregation weight." },
+        "discussion_contribution_index": { "type": "number", "minimum": 0, "maximum": 10, "description": "Rubric 7. One decimal place." },
+        "dci_components": {
+          "type": "object",
+          "required": ["idea_originality", "reasoning_transparency", "peer_advancement", "critical_challenge", "knowledge_integration"],
+          "properties": {
+            "idea_originality": { "$ref": "#/definitions/dciComponent" },
+            "reasoning_transparency": { "$ref": "#/definitions/dciComponent" },
+            "peer_advancement": { "$ref": "#/definitions/dciComponent" },
+            "critical_challenge": { "$ref": "#/definitions/dciComponent" },
+            "knowledge_integration": { "$ref": "#/definitions/dciComponent" }
+          }
+        },
+        "retention_indicators": {
+          "type": "object",
+          "required": ["factors_present", "factors_absent"],
+          "properties": {
+            "label": { "type": "string", "const": "Discussion Engagement Indicators" },
+            "factors_present": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["factor", "evidence"],
+                "properties": {
+                  "factor": { "type": "string" },
+                  "evidence": { "type": "string" }
+                }
+              }
+            },
+            "factors_absent": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "cognitive_performance_index": {
+      "type": "object",
+      "required": ["cpi_score", "cpi_band", "cpi_band_description", "calculation_note"],
+      "properties": {
+        "cpi_score": { "type": "integer", "minimum": 70, "maximum": 145, "description": "Rubric 11." },
+        "cpi_band": { "type": "string", "enum": ["Foundational", "Developing", "Proficient", "Advanced", "Exceptional"] },
+        "cpi_band_description": { "type": "string" },
+        "component_weights": {
+          "type": "object",
+          "description": "Fixed weights for v1.2.",
+          "properties": {
+            "cognitive_depth": { "const": 0.35 },
+            "critical_discourse": { "const": 0.25 },
+            "strategic_thinking": { "const": 0.20 },
+            "engagement": { "const": 0.15 },
+            "meta_cognition": { "const": 0.05 }
+          }
+        },
+        "component_scores": {
+          "type": "object",
+          "description": "Copies of the matching values in scores.",
+          "properties": {
+            "cognitive_depth": { "$ref": "#/definitions/score100" },
+            "critical_discourse": { "$ref": "#/definitions/score100" },
+            "strategic_thinking": { "$ref": "#/definitions/score100" },
+            "engagement": { "$ref": "#/definitions/score100" },
+            "meta_cognition": { "$ref": "#/definitions/score100" }
+          }
+        },
+        "calculation_note": {
+          "type": "string",
+          "description": "Must contain the general-intelligence disclaimer.",
+          "pattern": "Not a measure of general intelligence"
+        }
+      }
+    },
+    "timeline": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "instructor_notes": {
+      "type": "object",
+      "required": ["participation_summary", "standout_moments", "growth_indicators", "constructive_feedback"],
+      "properties": {
+        "participation_summary": { "type": "string" },
+        "standout_moments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["observation"],
+            "properties": {
+              "type": { "type": "string", "enum": ["Strength", "Growth Opportunity"] },
+              "observation": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "growth_indicators": { "type": "string" },
+        "constructive_feedback": { "type": "string", "description": "Third person, suitable for grade book use." }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": ["generated_by", "notes"],
+      "properties": {
+        "generated_by": { "type": "string", "minLength": 1 },
+        "generated_at": { "type": "string", "description": "ISO 8601 timestamp." },
+        "confidence": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "notes": { "type": "string", "description": "Required scoring-math notes in the format the prompt specifies." }
+      }
+    }
+  },
+  "definitions": {
+    "score100": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "dciComponent": { "type": "number", "minimum": 0, "maximum": 2 },
+    "color": { "type": "string", "enum": ["cyan", "green", "orange", "purple"] },
+    "bloomLevel": { "type": "integer", "minimum": 1, "maximum": 6 },
+    "bloomLabel": { "type": "string", "enum": ["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"] },
+    "bloomLevelMatchesLabel": {
+      "oneOf": [
+        { "properties": { "bloom_level": { "const": 1 }, "bloom_label": { "const": "Remember" } } },
+        { "properties": { "bloom_level": { "const": 2 }, "bloom_label": { "const": "Understand" } } },
+        { "properties": { "bloom_level": { "const": 3 }, "bloom_label": { "const": "Apply" } } },
+        { "properties": { "bloom_level": { "const": 4 }, "bloom_label": { "const": "Analyze" } } },
+        { "properties": { "bloom_level": { "const": 5 }, "bloom_label": { "const": "Evaluate" } } },
+        { "properties": { "bloom_level": { "const": 6 }, "bloom_label": { "const": "Create" } } }
+      ]
+    }
+  }
+}

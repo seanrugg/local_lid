@@ -147,7 +147,8 @@ pix/
 
 ```
 schema/
-├── lid-schema-v1.0.json            ← Formal JSON Schema (draft-07) for LID output validation
+├── lid-schema-v1.2.json            ← Formal JSON Schema (draft-07) for forum discussion output
+├── SCHEMA_VERSION.md               ← Current version, prompt-to-schema mapping, where the version is defined
 └── SCHEMA_CHANGELOG.md             ← Schema version history and migration notes
 ```
 
